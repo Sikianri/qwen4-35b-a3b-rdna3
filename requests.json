@@ -1,0 +1,1738 @@
+{
+  "default": {
+    "warm_prefix": {
+      "model": "qwen4-35b-a3b-fast",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.\n- Background work is reported as harness input: user-role messages containing `<background-result>` XML. They are not the user speaking, and never something you write yourself: do not reproduce the XML in your own output. Distinguish them by the `<background-result>` opening tag.\n- Prefer parallelizing independent tool calls.\n- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.\n- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.\n\n# Communication\n- Use clear file paths when referring to files.\n- Keep responses clear and concise, and avoid unnecessary technical jargon.\n\n# Working in codebases\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\n\n# Your Model\n- Name: Qwen4 35B-A3B Uncensored · Fast (Q4_K_M, DFlash2)\n- Provider ID: llamacpp\n- Model ID: qwen4-35b-a3b-fast\nToday's date: Sun Dec 06 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /work\n  Workspace root folder: /work\n  Is directory a git repo: no\n  Platform: linux\n  Prefer /tmp/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>"
+        },
+        {
+          "role": "user",
+          "content": "Please answer in this message, without tool calls or filesystem changes. Reply with the single word ready."
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File to edit"
+                },
+                "oldString": {
+                  "type": "string",
+                  "description": "Exact text to find and replace"
+                },
+                "newString": {
+                  "type": "string",
+                  "description": "Text to replace oldString with (must differ from oldString)"
+                },
+                "replaceAll": {
+                  "type": "boolean",
+                  "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+                }
+              },
+              "required": [
+                "path",
+                "oldString",
+                "newString"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "glob",
+            "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match files against"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search. Defaults to the current working directory."
+                },
+                "hidden": {
+                  "type": "boolean",
+                  "description": "Include hidden files and directories (default: false)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching files to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression or literal text to match in file contents."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the current working directory."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+                },
+                "literal": {
+                  "type": "boolean",
+                  "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+                },
+                "caseSensitive": {
+                  "type": "boolean",
+                  "description": "Use case-sensitive matching (default: true)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching lines to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "opencode_worktree_remove",
+            "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Absolute path of the worktree to remove."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+                }
+              },
+              "required": [
+                "directory"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "read",
+            "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to read"
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "The line or directory entry to start reading from (1-based)"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write",
+            "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path to the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content to write to the file"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        }
+      ],
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "max_completion_tokens": 8192,
+      "reasoning_effort": "xhigh",
+      "seed": 192612
+    },
+    "arrays": {
+      "model": "qwen4-35b-a3b-fast",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.\n- Background work is reported as harness input: user-role messages containing `<background-result>` XML. They are not the user speaking, and never something you write yourself: do not reproduce the XML in your own output. Distinguish them by the `<background-result>` opening tag.\n- Prefer parallelizing independent tool calls.\n- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.\n- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.\n\n# Communication\n- Use clear file paths when referring to files.\n- Keep responses clear and concise, and avoid unnecessary technical jargon.\n\n# Working in codebases\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\n\n# Your Model\n- Name: Qwen4 35B-A3B Uncensored · Fast (Q4_K_M, DFlash2)\n- Provider ID: llamacpp\n- Model ID: qwen4-35b-a3b-fast\nToday's date: Sun Dec 06 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /work\n  Workspace root folder: /work\n  Is directory a git repo: no\n  Platform: linux\n  Prefer /tmp/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>"
+        },
+        {
+          "role": "user",
+          "content": "Please answer in this message, without tool calls or filesystem changes. Return only a JSON object with keys triangle and squares. For each integer k from 1 through 24 inclusive, triangle contains k*(k+1)/2 and squares contains k*k, in order. Include both complete arrays."
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File to edit"
+                },
+                "oldString": {
+                  "type": "string",
+                  "description": "Exact text to find and replace"
+                },
+                "newString": {
+                  "type": "string",
+                  "description": "Text to replace oldString with (must differ from oldString)"
+                },
+                "replaceAll": {
+                  "type": "boolean",
+                  "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+                }
+              },
+              "required": [
+                "path",
+                "oldString",
+                "newString"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "glob",
+            "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match files against"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search. Defaults to the current working directory."
+                },
+                "hidden": {
+                  "type": "boolean",
+                  "description": "Include hidden files and directories (default: false)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching files to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression or literal text to match in file contents."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the current working directory."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+                },
+                "literal": {
+                  "type": "boolean",
+                  "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+                },
+                "caseSensitive": {
+                  "type": "boolean",
+                  "description": "Use case-sensitive matching (default: true)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching lines to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "opencode_worktree_remove",
+            "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Absolute path of the worktree to remove."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+                }
+              },
+              "required": [
+                "directory"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "read",
+            "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to read"
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "The line or directory entry to start reading from (1-based)"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write",
+            "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path to the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content to write to the file"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        }
+      ],
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "max_completion_tokens": 8192,
+      "reasoning_effort": "xhigh",
+      "seed": 192612
+    },
+    "sql": {
+      "model": "qwen4-35b-a3b-fast",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.\n- Background work is reported as harness input: user-role messages containing `<background-result>` XML. They are not the user speaking, and never something you write yourself: do not reproduce the XML in your own output. Distinguish them by the `<background-result>` opening tag.\n- Prefer parallelizing independent tool calls.\n- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.\n- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.\n\n# Communication\n- Use clear file paths when referring to files.\n- Keep responses clear and concise, and avoid unnecessary technical jargon.\n\n# Working in codebases\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\n\n# Your Model\n- Name: Qwen4 35B-A3B Uncensored · Fast (Q4_K_M, DFlash2)\n- Provider ID: llamacpp\n- Model ID: qwen4-35b-a3b-fast\nToday's date: Sun Dec 06 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /work\n  Workspace root folder: /work\n  Is directory a git repo: no\n  Platform: linux\n  Prefer /tmp/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>"
+        },
+        {
+          "role": "user",
+          "content": "Please answer in this message, without tool calls or filesystem changes. Write one SQLite SELECT for tables accounts(id INTEGER PRIMARY KEY) and payments(account_id INTEGER, cents INTEGER, state TEXT). For each account, sum cents only for payments with state 'paid'. Accounts without paid payments have sum zero. Return two columns (account id, sum), sorted by sum descending then account id ascending. Return only the query."
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File to edit"
+                },
+                "oldString": {
+                  "type": "string",
+                  "description": "Exact text to find and replace"
+                },
+                "newString": {
+                  "type": "string",
+                  "description": "Text to replace oldString with (must differ from oldString)"
+                },
+                "replaceAll": {
+                  "type": "boolean",
+                  "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+                }
+              },
+              "required": [
+                "path",
+                "oldString",
+                "newString"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "glob",
+            "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match files against"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search. Defaults to the current working directory."
+                },
+                "hidden": {
+                  "type": "boolean",
+                  "description": "Include hidden files and directories (default: false)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching files to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression or literal text to match in file contents."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the current working directory."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+                },
+                "literal": {
+                  "type": "boolean",
+                  "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+                },
+                "caseSensitive": {
+                  "type": "boolean",
+                  "description": "Use case-sensitive matching (default: true)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching lines to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "opencode_worktree_remove",
+            "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Absolute path of the worktree to remove."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+                }
+              },
+              "required": [
+                "directory"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "read",
+            "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to read"
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "The line or directory entry to start reading from (1-based)"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write",
+            "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path to the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content to write to the file"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        }
+      ],
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "max_completion_tokens": 8192,
+      "reasoning_effort": "xhigh",
+      "seed": 192612
+    },
+    "schedule": {
+      "model": "qwen4-35b-a3b-fast",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.\n- Background work is reported as harness input: user-role messages containing `<background-result>` XML. They are not the user speaking, and never something you write yourself: do not reproduce the XML in your own output. Distinguish them by the `<background-result>` opening tag.\n- Prefer parallelizing independent tool calls.\n- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.\n- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.\n\n# Communication\n- Use clear file paths when referring to files.\n- Keep responses clear and concise, and avoid unnecessary technical jargon.\n\n# Working in codebases\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\n\n# Your Model\n- Name: Qwen4 35B-A3B Uncensored · Fast (Q4_K_M, DFlash2)\n- Provider ID: llamacpp\n- Model ID: qwen4-35b-a3b-fast\nToday's date: Sun Dec 06 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /work\n  Workspace root folder: /work\n  Is directory a git repo: no\n  Platform: linux\n  Prefer /tmp/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>"
+        },
+        {
+          "role": "user",
+          "content": "Please answer in this message, without tool calls or filesystem changes. 请只输出一个 JSON 对象。实验室按甲、乙、丙、丁、戊五步排期。甲耗时3小时，乙耗时5小时，二者可在第0小时同时开始。丙耗时4小时，须等甲和乙都完成。丁耗时7小时，只等甲。戊耗时2小时，须等丙和丁都完成。人员充足，按最早可行时间开工。对象的 start 和 end 两个字段分别为按甲乙丙丁戊顺序列出的五个整数，critical 为决定整个工期的步骤名称数组，explanation 用两句中文解释为什么戊要等到这个时间。"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File to edit"
+                },
+                "oldString": {
+                  "type": "string",
+                  "description": "Exact text to find and replace"
+                },
+                "newString": {
+                  "type": "string",
+                  "description": "Text to replace oldString with (must differ from oldString)"
+                },
+                "replaceAll": {
+                  "type": "boolean",
+                  "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+                }
+              },
+              "required": [
+                "path",
+                "oldString",
+                "newString"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "glob",
+            "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match files against"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search. Defaults to the current working directory."
+                },
+                "hidden": {
+                  "type": "boolean",
+                  "description": "Include hidden files and directories (default: false)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching files to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression or literal text to match in file contents."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the current working directory."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+                },
+                "literal": {
+                  "type": "boolean",
+                  "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+                },
+                "caseSensitive": {
+                  "type": "boolean",
+                  "description": "Use case-sensitive matching (default: true)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching lines to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "opencode_worktree_remove",
+            "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Absolute path of the worktree to remove."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+                }
+              },
+              "required": [
+                "directory"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "read",
+            "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to read"
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "The line or directory entry to start reading from (1-based)"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write",
+            "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path to the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content to write to the file"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        }
+      ],
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "max_completion_tokens": 8192,
+      "reasoning_effort": "xhigh",
+      "seed": 192612
+    }
+  },
+  "greedy": {
+    "warm_prefix": {
+      "model": "qwen4-35b-a3b-fast",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.\n- Background work is reported as harness input: user-role messages containing `<background-result>` XML. They are not the user speaking, and never something you write yourself: do not reproduce the XML in your own output. Distinguish them by the `<background-result>` opening tag.\n- Prefer parallelizing independent tool calls.\n- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.\n- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.\n\n# Communication\n- Use clear file paths when referring to files.\n- Keep responses clear and concise, and avoid unnecessary technical jargon.\n\n# Working in codebases\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\n\n# Your Model\n- Name: Qwen4 35B-A3B Uncensored · Fast (Q4_K_M, DFlash2)\n- Provider ID: llamacpp\n- Model ID: qwen4-35b-a3b-fast\nToday's date: Sun Dec 06 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /work\n  Workspace root folder: /work\n  Is directory a git repo: no\n  Platform: linux\n  Prefer /tmp/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>"
+        },
+        {
+          "role": "user",
+          "content": "Please answer in this message, without tool calls or filesystem changes. Reply with the single word ready."
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File to edit"
+                },
+                "oldString": {
+                  "type": "string",
+                  "description": "Exact text to find and replace"
+                },
+                "newString": {
+                  "type": "string",
+                  "description": "Text to replace oldString with (must differ from oldString)"
+                },
+                "replaceAll": {
+                  "type": "boolean",
+                  "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+                }
+              },
+              "required": [
+                "path",
+                "oldString",
+                "newString"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "glob",
+            "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match files against"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search. Defaults to the current working directory."
+                },
+                "hidden": {
+                  "type": "boolean",
+                  "description": "Include hidden files and directories (default: false)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching files to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression or literal text to match in file contents."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the current working directory."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+                },
+                "literal": {
+                  "type": "boolean",
+                  "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+                },
+                "caseSensitive": {
+                  "type": "boolean",
+                  "description": "Use case-sensitive matching (default: true)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching lines to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "opencode_worktree_remove",
+            "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Absolute path of the worktree to remove."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+                }
+              },
+              "required": [
+                "directory"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "read",
+            "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to read"
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "The line or directory entry to start reading from (1-based)"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write",
+            "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path to the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content to write to the file"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        }
+      ],
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "max_completion_tokens": 8192,
+      "reasoning_effort": "xhigh",
+      "seed": 192613,
+      "temperature": 0
+    },
+    "arrays": {
+      "model": "qwen4-35b-a3b-fast",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.\n- Background work is reported as harness input: user-role messages containing `<background-result>` XML. They are not the user speaking, and never something you write yourself: do not reproduce the XML in your own output. Distinguish them by the `<background-result>` opening tag.\n- Prefer parallelizing independent tool calls.\n- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.\n- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.\n\n# Communication\n- Use clear file paths when referring to files.\n- Keep responses clear and concise, and avoid unnecessary technical jargon.\n\n# Working in codebases\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\n\n# Your Model\n- Name: Qwen4 35B-A3B Uncensored · Fast (Q4_K_M, DFlash2)\n- Provider ID: llamacpp\n- Model ID: qwen4-35b-a3b-fast\nToday's date: Sun Dec 06 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /work\n  Workspace root folder: /work\n  Is directory a git repo: no\n  Platform: linux\n  Prefer /tmp/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>"
+        },
+        {
+          "role": "user",
+          "content": "Please answer in this message, without tool calls or filesystem changes. Return only a JSON object with keys triangle and squares. For each integer k from 1 through 24 inclusive, triangle contains k*(k+1)/2 and squares contains k*k, in order. Include both complete arrays."
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File to edit"
+                },
+                "oldString": {
+                  "type": "string",
+                  "description": "Exact text to find and replace"
+                },
+                "newString": {
+                  "type": "string",
+                  "description": "Text to replace oldString with (must differ from oldString)"
+                },
+                "replaceAll": {
+                  "type": "boolean",
+                  "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+                }
+              },
+              "required": [
+                "path",
+                "oldString",
+                "newString"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "glob",
+            "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match files against"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search. Defaults to the current working directory."
+                },
+                "hidden": {
+                  "type": "boolean",
+                  "description": "Include hidden files and directories (default: false)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching files to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression or literal text to match in file contents."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the current working directory."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+                },
+                "literal": {
+                  "type": "boolean",
+                  "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+                },
+                "caseSensitive": {
+                  "type": "boolean",
+                  "description": "Use case-sensitive matching (default: true)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching lines to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "opencode_worktree_remove",
+            "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Absolute path of the worktree to remove."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+                }
+              },
+              "required": [
+                "directory"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "read",
+            "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to read"
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "The line or directory entry to start reading from (1-based)"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write",
+            "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path to the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content to write to the file"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        }
+      ],
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "max_completion_tokens": 8192,
+      "reasoning_effort": "xhigh",
+      "seed": 192613,
+      "temperature": 0
+    },
+    "sql": {
+      "model": "qwen4-35b-a3b-fast",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.\n- Background work is reported as harness input: user-role messages containing `<background-result>` XML. They are not the user speaking, and never something you write yourself: do not reproduce the XML in your own output. Distinguish them by the `<background-result>` opening tag.\n- Prefer parallelizing independent tool calls.\n- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.\n- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.\n\n# Communication\n- Use clear file paths when referring to files.\n- Keep responses clear and concise, and avoid unnecessary technical jargon.\n\n# Working in codebases\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\n\n# Your Model\n- Name: Qwen4 35B-A3B Uncensored · Fast (Q4_K_M, DFlash2)\n- Provider ID: llamacpp\n- Model ID: qwen4-35b-a3b-fast\nToday's date: Sun Dec 06 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /work\n  Workspace root folder: /work\n  Is directory a git repo: no\n  Platform: linux\n  Prefer /tmp/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>"
+        },
+        {
+          "role": "user",
+          "content": "Please answer in this message, without tool calls or filesystem changes. Write one SQLite SELECT for tables accounts(id INTEGER PRIMARY KEY) and payments(account_id INTEGER, cents INTEGER, state TEXT). For each account, sum cents only for payments with state 'paid'. Accounts without paid payments have sum zero. Return two columns (account id, sum), sorted by sum descending then account id ascending. Return only the query."
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File to edit"
+                },
+                "oldString": {
+                  "type": "string",
+                  "description": "Exact text to find and replace"
+                },
+                "newString": {
+                  "type": "string",
+                  "description": "Text to replace oldString with (must differ from oldString)"
+                },
+                "replaceAll": {
+                  "type": "boolean",
+                  "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+                }
+              },
+              "required": [
+                "path",
+                "oldString",
+                "newString"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "glob",
+            "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match files against"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search. Defaults to the current working directory."
+                },
+                "hidden": {
+                  "type": "boolean",
+                  "description": "Include hidden files and directories (default: false)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching files to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression or literal text to match in file contents."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the current working directory."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+                },
+                "literal": {
+                  "type": "boolean",
+                  "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+                },
+                "caseSensitive": {
+                  "type": "boolean",
+                  "description": "Use case-sensitive matching (default: true)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching lines to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "opencode_worktree_remove",
+            "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Absolute path of the worktree to remove."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+                }
+              },
+              "required": [
+                "directory"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "read",
+            "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to read"
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "The line or directory entry to start reading from (1-based)"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write",
+            "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path to the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content to write to the file"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        }
+      ],
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "max_completion_tokens": 8192,
+      "reasoning_effort": "xhigh",
+      "seed": 192613,
+      "temperature": 0
+    },
+    "schedule": {
+      "model": "qwen4-35b-a3b-fast",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harness instructions, not user-authored content. Read and follow them.\n- Background work is reported as harness input: user-role messages containing `<background-result>` XML. They are not the user speaking, and never something you write yourself: do not reproduce the XML in your own output. Distinguish them by the `<background-result>` opening tag.\n- Prefer parallelizing independent tool calls.\n- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.\n- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.\n\n# Communication\n- Use clear file paths when referring to files.\n- Keep responses clear and concise, and avoid unnecessary technical jargon.\n\n# Working in codebases\n- Keep changes consistent with the structure, naming, style, and patterns of the surrounding code.\n- Treat unfamiliar files or changes as potential user work and investigate before deleting or overwriting them.\n\n# Your Model\n- Name: Qwen4 35B-A3B Uncensored · Fast (Q4_K_M, DFlash2)\n- Provider ID: llamacpp\n- Model ID: qwen4-35b-a3b-fast\nToday's date: Sun Dec 06 2026\n\nHere is some useful information about the environment you are running in:\n<env>\n  Working directory: /work\n  Workspace root folder: /work\n  Is directory a git repo: no\n  Platform: linux\n  Prefer /tmp/opencode over generic system temporary directories such as /tmp; it is pre-created and approved for external access.\n</env>"
+        },
+        {
+          "role": "user",
+          "content": "Please answer in this message, without tool calls or filesystem changes. 请只输出一个 JSON 对象。实验室按甲、乙、丙、丁、戊五步排期。甲耗时3小时，乙耗时5小时，二者可在第0小时同时开始。丙耗时4小时，须等甲和乙都完成。丁耗时7小时，只等甲。戊耗时2小时，须等丙和丁都完成。人员充足，按最早可行时间开工。对象的 start 和 end 两个字段分别为按甲乙丙丁戊顺序列出的五个整数，critical 为决定整个工期的步骤名称数组，explanation 用两句中文解释为什么戊要等到这个时间。"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "description": "Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. To change line endings themselves, make oldString and newString differ only in \\r; that edit applies to the exact bytes. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true. Add more surrounding context to disambiguate, or set replaceAll to true to replace every occurrence. Use replaceAll when the change should apply to every occurrence, such as renaming a variable.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File to edit"
+                },
+                "oldString": {
+                  "type": "string",
+                  "description": "Exact text to find and replace"
+                },
+                "newString": {
+                  "type": "string",
+                  "description": "Text to replace oldString with (must differ from oldString)"
+                },
+                "replaceAll": {
+                  "type": "boolean",
+                  "description": "Whether to replace every occurrence of oldString. When false, oldString must match exactly once. Defaults to false."
+                }
+              },
+              "required": [
+                "path",
+                "oldString",
+                "newString"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "glob",
+            "description": "Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "Glob pattern to match files against"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Directory to search. Defaults to the current working directory."
+                },
+                "hidden": {
+                  "type": "boolean",
+                  "description": "Include hidden files and directories (default: false)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching files to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "description": "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression or literal text to match in file contents."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to search. Defaults to the current working directory."
+                },
+                "include": {
+                  "type": "string",
+                  "description": "Glob pattern to filter files (for example, \"*.js\" or \"*.{ts,tsx}\")"
+                },
+                "literal": {
+                  "type": "boolean",
+                  "description": "Treat `pattern` as exact text instead of a regular expression (default: false)."
+                },
+                "caseSensitive": {
+                  "type": "boolean",
+                  "description": "Use case-sensitive matching (default: true)."
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "description": "Maximum number of matching lines to return (default: 100)"
+                }
+              },
+              "required": [
+                "pattern"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "opencode_worktree_remove",
+            "description": "Remove a worktree. The repository location selects configuration; directory identifies the worktree to remove.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Absolute path of the worktree to remove."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Discard modified and untracked files. Only set this when the user has confirmed forced removal."
+                }
+              },
+              "required": [
+                "directory"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "read",
+            "description": "Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "File or directory to read"
+                },
+                "offset": {
+                  "type": "integer",
+                  "description": "The line or directory entry to start reading from (1-based)"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The maximum number of lines or directory entries to read (defaults to and capped at 2000)"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write",
+            "description": "Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path to the file to write to"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Content to write to the file"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "strict": false
+          }
+        }
+      ],
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "max_completion_tokens": 8192,
+      "reasoning_effort": "xhigh",
+      "seed": 192613,
+      "temperature": 0
+    }
+  }
+}
